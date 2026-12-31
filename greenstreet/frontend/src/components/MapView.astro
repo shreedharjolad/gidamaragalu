@@ -5,173 +5,179 @@ import "leaflet/dist/leaflet.css";
 <div id="map"></div>
 
 <style>
-#map {
-  width: 100%;
-  height: 600px;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-. button {
-  margin-right: 8px;
-  margin-top: 8px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-.leaflet-popup-content button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.leaflet-div-icon {
-  background: transparent !important;
-  border: none !important;
-  font-size: 28px;
-}
-
-/* Tablet */
-@media (max-width: 768px) {
   #map {
-    height: 65vh;
-    min-height: 400px;
-    max-height: 600px;
-    border-radius: 0;
-  }
-}
-leaflet-popup-content
-/* Small phone */
-@media (max-width: 400px) {
-  #map {
-    height: 60vh;
-    min-height: 350px;
-  }
-
-  .leaflet-popup-content {
-    margin: 12px;
+    width: 100%;
+    height: 600px;
+    border-radius: 8px;
+    overflow: hidden;
   }
 
   .leaflet-popup-content button {
-    margin-right: 6px;
+    margin-right: 8px;
     margin-top: 8px;
-    padding: 10px 12px;
-    min-height: 44px;
+    padding: 6px 10px;
     cursor: pointer;
-    font-size: 15px;
   }
 
-  .leaflet-popup-content input[type="file"] {
-    width: 100%;
-    max-width: 100%;
-    margin-top: 8px;
+  .leaflet-popup-content button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .leaflet-div-icon {
-    font-size: 24px;
+    background: transparent !important;
+    border: none !important;
+    font-size: 28px;
   }
-}
+
+  /* Tablet */
+  @media (max-width: 768px) {
+    #map {
+      height: 65vh;
+      min-height: 400px;
+      max-height: 600px;
+      border-radius: 0;
+    }
+  }
+
+  /* Small phone */
+  @media (max-width: 400px) {
+    #map {
+      height: 60vh;
+      min-height: 350px;
+    }
+
+    .leaflet-popup-content {
+      margin: 12px;
+    }
+
+    .leaflet-popup-content button {
+      margin-right: 6px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      min-height: 44px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    .leaflet-popup-content input[type="file"] {
+      width: 100%;
+      max-width: 100%;
+      margin-top: 8px;
+    }
+
+    .leaflet-div-icon {
+      font-size: 24px;
+    }
+  }
 </style>
 
 <script>
-import L from "leaflet";
+  import L from "leaflet";
+  import { apiFetch, OfflineRequestError } from "../lib/api.js";
 
-const healthyIcon = L.divIcon({
-  html: "🌳",
-  className: "",
-  iconSize: [30, 30]
-});
+  const healthyIcon = L.divIcon({
+    html: "🌳",
+    className: "",
+    iconSize: [30, 30]
+  });
 
-const waterIcon = L.divIcon({
-  html: "💧",
-  className: "",
-  iconSize: [30, 30]
-});
+  const waterIcon = L.divIcon({
+    html: "💧",
+    className: "",
+    iconSize: [30, 30]
+  });
 
-const brokenIcon = L.divIcon({
-  html: "⚠️",
-  className: "",
-  iconSize: [30, 30]
-});
+  const brokenIcon = L.divIcon({
+    html: "⚠️",
+    className: "",
+    iconSize: [30, 30]
+  });
 
-const pestIcon = L.divIcon({
-  html: "🐛",
-  className: "",
-  iconSize: [30, 30]
-});
+  const pestIcon = L.divIcon({
+    html: "🐛",
+    className: "",
+    iconSize: [30, 30]
+  });
 
-const alertIcon = L.divIcon({
-  html: "🚨",
-  className: "",
-  iconSize: [30, 30]
-});
+  const alertIcon = L.divIcon({
+    html: "🚨",
+    className: "",
+    iconSize: [30, 30]
+  });
 
-function getTreeIcon(status) {
+  function getTreeIcon(status) {
+    switch (status) {
+      case "Needs Water":
+        return waterIcon;
 
-  switch (status) {
+      case "Broken Branch":
+        return brokenIcon;
 
-    case "Needs Water":
-      return waterIcon;
+      case "Pest Infection":
+        return pestIcon;
 
-    case "Broken Branch":
-      return brokenIcon;
+      case "Illegal Cutting":
+        return alertIcon;
 
-    case "Pest Infection":
-      return pestIcon;
-
-    case "Illegal Cutting":
-      return alertIcon;
-
-    default:
-      return healthyIcon;
-  }
-}
-
-window.adoptTree = async function(treeId) {
-
-  const guardian =
-    prompt("Enter your name:");
-
-  if (!guardian) {
-    return;
+      default:
+        return healthyIcon;
+    }
   }
 
-  const response =
-    await fetch(
-      `/api/trees/${treeId}/adopt`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json"
+  // Centralised API error handling for MapView actions.
+  function handleApiError(error, operation) {
+    console.error(`${operation} failed:`, error);
+
+    if (error instanceof OfflineRequestError) {
+      alert(error.message);
+    } else {
+      alert("Unable to connect to the server. Please try again.");
+    }
+  }
+
+  // Adopt a tree.
+  window.adoptTree = async function(treeId) {
+    const guardian = prompt("Enter your name:");
+
+    if (!guardian) {
+      return;
+    }
+
+    try {
+      const response = await apiFetch(
+        `/api/trees/${treeId}/adopt`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            guardian
+          })
         },
-        body: JSON.stringify({
-          guardian
-        })
+        "You are currently offline. Please reconnect to adopt this tree."
+      );
+
+      const result = await response.json();
+
+      if (result.error) {
+        alert(result.error);
+        return;
       }
-    );
 
-  const result =
-    await response.json();
+      alert("Tree adopted successfully!");
 
-  if (result.error) {
+      location.reload();
 
-    alert(result.error);
+    } catch (error) {
+      handleApiError(error, "Tree adoption");
+    }
+  };
 
-    return;
-  }
-
-  alert(
-    "Tree adopted successfully!"
-  );
-
-  location.reload();
-};
-
-window.reportHealth =
-async function(treeId) {
-
-  const status =
-    prompt(
+  // Report tree health.
+  window.reportHealth = async function(treeId) {
+    const status = prompt(
       `Enter tree status:
 
       Healthy
@@ -179,281 +185,280 @@ async function(treeId) {
       Broken Branch
       Pest Infection
       Illegal Cutting`
+    );
+
+    if (!status) {
+      return;
+    }
+
+    try {
+      const response = await apiFetch(
+        `/api/trees/${treeId}/report`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            status
+          })
+        },
+        "You are currently offline. Please reconnect to submit your tree report."
       );
 
-  if (!status) {
-    return;
-  }
+      if (response.ok) {
+        alert("Health report submitted");
 
-  const response =
-    await fetch(
-      `/api/trees/${treeId}/report`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json"
-        },
-        body: JSON.stringify({
-          status
-        })
+        location.reload();
+      } else {
+        alert("Failed to update health");
       }
-    );
 
-  if (response.ok) {
-
-    alert(
-      "Health report submitted"
-    );
-
-    location.reload();
-  } else {
-
-    alert(
-      "Failed to update health"
-    );
-  }
-};
-
-window.editTree = async function(treeId, currentSpecies, currentStatus) {
-
-  const species = prompt("Species", currentSpecies);
-  if (!species) return;
-
-  const status = prompt("Status", currentStatus);
-  if (!status) return;
-
-  const token = localStorage.getItem("token");
-
-  const response = await fetch(`/api/trees/${treeId}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`
-    },
-    body: JSON.stringify({ species, status })
-  });
-
-  if (response.ok) {
-    alert("Tree updated");
-    location.reload();
-  } else {
-    alert("Update failed");
-  }
-};
-
-window.deleteTree = async function(treeId) {
-
-  if (!confirm("Delete this tree?")) return;
-
-  const token = localStorage.getItem("token");
-
-  const response = await fetch(`/api/trees/${treeId}`, {
-    method: "DELETE",
-    headers: {
-      "Authorization": `Bearer ${token}`
+    } catch (error) {
+      handleApiError(error, "Tree health report");
     }
-  });
+  };
 
-  if (response.ok) {
-    alert("Tree deleted");
-    location.reload();
-  } else {
-    alert("Delete failed");
-  }
-};
+  // Edit tree.
+  window.editTree = async function(treeId, currentSpecies, currentStatus) {
+    const species = prompt("Species", currentSpecies);
 
-window.uploadPhoto =
-async function(treeId) {
+    if (!species) {
+      return;
+    }
 
-  console.log(
-    "UPLOAD CLICKED",
-    treeId
-  );
+    const status = prompt("Status", currentStatus);
 
-  const input =
-    document.getElementById(
+    if (!status) {
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    try {
+      const response = await apiFetch(
+        `/api/trees/${treeId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            species,
+            status
+          })
+        },
+        "You are currently offline. Please reconnect to update this tree."
+      );
+
+      if (response.ok) {
+        alert("Tree updated");
+
+        location.reload();
+      } else {
+        alert("Update failed");
+      }
+
+    } catch (error) {
+      handleApiError(error, "Tree update");
+    }
+  };
+
+  // Delete tree.
+  window.deleteTree = async function(treeId) {
+    if (!confirm("Delete this tree?")) {
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    try {
+      const response = await apiFetch(
+        `/api/trees/${treeId}`,
+        {
+          method: "DELETE",
+          headers: {
+            "Authorization": `Bearer ${token}`
+          }
+        },
+        "You are currently offline. Please reconnect to delete this tree."
+      );
+
+      if (response.ok) {
+        alert("Tree deleted");
+
+        location.reload();
+      } else {
+        alert("Delete failed");
+      }
+
+    } catch (error) {
+      handleApiError(error, "Tree deletion");
+    }
+  };
+
+  // Upload tree photo.
+  window.uploadPhoto = async function(treeId) {
+    console.log(
+      "UPLOAD CLICKED",
+      treeId
+    );
+
+    const input = document.getElementById(
       `photo-${treeId}`
     );
 
-  console.log(
-    "INPUT:",
-    input
-  );
-
-  if (input) {
-
     console.log(
-      "FILES:",
-      input.files
+      "INPUT:",
+      input
     );
 
-    console.log(
-      "FILES LENGTH:",
-      input.files.length
+    if (input) {
+      console.log(
+        "FILES:",
+        input.files
+      );
+
+      console.log(
+        "FILES LENGTH:",
+        input.files.length
+      );
+    }
+
+    if (
+      !input ||
+      !input.files ||
+      input.files.length === 0
+    ) {
+      alert("Please select a photo");
+
+      return;
+    }
+
+    const formData = new FormData();
+
+    formData.append(
+      "file",
+      input.files[0]
     );
-  }
 
-  if (
-    !input ||
-    !input.files ||
-    input.files.length === 0
-  ) {
+    console.log("UPLOADING...");
 
-    alert(
-      "Please select a photo"
-    );
+    try {
+      const response = await apiFetch(
+        `/api/trees/${treeId}/photo`,
+        {
+          method: "POST",
+          body: formData
+        },
+        "You are currently offline. Please reconnect to upload a photo."
+      );
 
-    return;
-  }
+      console.log(
+        "STATUS:",
+        response.status
+      );
 
-  const formData =
-    new FormData();
+      if (response.ok) {
+        alert("Photo uploaded!");
 
-  formData.append(
-    "file",
-    input.files[0]
-  );
+        location.reload();
 
-  console.log(
-    "UPLOADING..."
-  );
+      } else {
+        const text = await response.text();
 
-  const response =
-    await fetch(
-      `/api/trees/${treeId}/photo`,
-      {
-        method: "POST",
-        body: formData
+        console.log(
+          "ERROR:",
+          text
+        );
+
+        alert("Upload failed");
       }
+
+    } catch (error) {
+      handleApiError(error, "Photo upload");
+    }
+  };
+
+  window.addEventListener("load", () => {
+
+    document.addEventListener(
+      "user-loaded",
+      () => renderTrees()
     );
 
-  console.log(
-    "STATUS:",
-    response.status
-  );
+    let treeMarkers = [];
+    let allTrees = [];
 
-  if (response.ok) {
-
-    alert(
-      "Photo uploaded!"
+    const map = L.map("map", {
+      scrollWheelZoom: false,
+      touchZoom: true,
+      dragging: true,
+      doubleClickZoom: true
+    }).setView(
+      [17.3297, 76.8343],
+      13
     );
 
-    location.reload();
+    const isMobile = window.matchMedia(
+      "(max-width: 768px)"
+    ).matches;
 
-  } else {
+    if (isMobile) {
+      map.dragging.disable();
+      map.touchZoom.enable();
+    }
 
-    const text =
-      await response.text();
+    let selectedMarker = null;
 
-    console.log(
-      "ERROR:",
-      text
-    );
+    map.on("click", (event) => {
+      const lat = event.latlng.lat;
+      const lng = event.latlng.lng;
 
-    alert(
-      "Upload failed"
-    );
-  }
+      document.getElementById("latitude").value = lat;
 
-};
+      document.getElementById("longitude").value = lng;
 
-window.addEventListener("load", () => {
-
-  document.addEventListener(
-  "user-loaded",
-  () => renderTrees()
-  );
-
-  let treeMarkers = [];
-  let allTrees = [];
-
-  const map = L.map("map", {
-  scrollWheelZoom: false,
-  touchZoom: true,
-  dragging: true,
-  doubleClickZoom: true
-}).setView(
-  [17.3297, 76.8343],
-  13
-);
-
-const isMobile =
-  window.matchMedia("(max-width: 768px)").matches;
-
-if (isMobile) {
-  map.dragging.disable();
-  map.touchZoom.enable();
-}
-
-  let selectedMarker = null;
-
-  map.on("click", (event) => {
-
-    const lat =
-      event.latlng.lat;
-
-    const lng =
-      event.latlng.lng;
-
-    document
-      .getElementById("latitude")
-      .value = lat;
-
-    document
-      .getElementById("longitude")
-      .value = lng;
-
-    document
-      .getElementById(
+      document.getElementById(
         "selected-location"
       ).innerHTML =
         `Selected: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
-    if (selectedMarker) {
+      if (selectedMarker) {
+        map.removeLayer(selectedMarker);
+      }
 
-      map.removeLayer(
-        selectedMarker
-      );
-    }
-
-    selectedMarker =
-      L.marker(
+      selectedMarker = L.marker(
         [lat, lng],
         {
           icon: healthyIcon
         }
       ).addTo(map);
-
-  });
-
-  L.tileLayer(
-    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {
-      maxZoom: 19,
-      attribution:
-        "&copy; OpenStreetMap contributors"
-    }
-  ).addTo(map);
-
-  function renderTrees() {
-
-    treeMarkers.forEach(marker => {
-      map.removeLayer(marker);
     });
 
-    treeMarkers = [];
+    L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution:
+          "&copy; OpenStreetMap contributors"
+      }
+    ).addTo(map);
 
-    const searchText =
-      document
-        .getElementById(
-          "species-filter"
-        )
-        ?.value
-        ?.toLowerCase() || "";
+    function renderTrees() {
+      treeMarkers.forEach(marker => {
+        map.removeLayer(marker);
+      });
 
-    const selectedStatuses =
-      Array.from(
+      treeMarkers = [];
+
+      const searchText =
+        document.getElementById("species-filter")
+          ?.value
+          ?.toLowerCase() || "";
+
+      const selectedStatuses = Array.from(
         document.querySelectorAll(
           ".status-filter:checked"
         )
@@ -461,200 +466,174 @@ if (isMobile) {
         checkbox => checkbox.value
       );
 
-    allTrees
-      .filter(tree => {
+      allTrees
+        .filter(tree => {
+          const speciesMatch =
+            tree.species
+              .toLowerCase()
+              .includes(searchText);
 
-        const speciesMatch =
-          tree.species
-            .toLowerCase()
-            .includes(searchText);
+          const statusMatch =
+            selectedStatuses.includes(tree.status);
 
-        const statusMatch =
-          selectedStatuses.includes(
-            tree.status
+          return (
+            speciesMatch &&
+            statusMatch
           );
-
-        return (
-          speciesMatch &&
-          statusMatch
-        );
-      })
-      .forEach(tree => {
-
-        const marker =
-          L.marker(
+        })
+        .forEach(tree => {
+          const marker = L.marker(
             [
               tree.latitude,
               tree.longitude
             ],
             {
-              icon:
-                getTreeIcon(
-                  tree.status
-                )
+              icon: getTreeIcon(tree.status)
             }
           )
-          .addTo(map)
-          .bindPopup(`
-          <div style="
-            width:min(280px, 75vw);
-            max-width:280px;
-            padding:8px;
-          ">
+            .addTo(map)
+            .bindPopup(`
+              <div style="
+                width:min(280px, 75vw);
+                max-width:280px;
+                padding:8px;
+              ">
 
-          <h3>
-          🌳 ${tree.species}
-          </h3>
+                <h3>
+                  🌳 ${tree.species}
+                </h3>
 
-          <hr>
+                <hr>
 
-          <p>
-          <b>ID:</b>
-          ${tree.id}
-          </p>
+                <p>
+                  <b>ID:</b>
+                  ${tree.id}
+                </p>
 
-          ${
-          tree.photo
-          ?
-          `
-          <img
-            src="${tree.photo}"
-            style="
-              width:100%;
-              max-width:100%;
-              height:auto;
-              border-radius:8px;
-              margin-bottom:10px;
-            "
-          />
-          `
-          :
-          `
-          <p>No photo uploaded</p>
-          `
-          }
+                ${
+                  tree.photo
+                    ? `
+                      <img
+                        src="${tree.photo}"
+                        style="
+                          width:100%;
+                          max-width:100%;
+                          height:auto;
+                          border-radius:8px;
+                          margin-bottom:10px;
+                        "
+                      />
+                    `
+                    : `
+                      <p>No photo uploaded</p>
+                    `
+                }
 
-          <p>
-          <b>Status:</b>
-          ${tree.status}
-          </p>
+                <p>
+                  <b>Status:</b>
+                  ${tree.status}
+                </p>
 
-          <p>
-          <b>Last Report:</b>
-          ${
-          tree.last_reported_at
-          ?
-          new Date(
-          tree.last_reported_at
-          ).toLocaleString()
-          :
-          "Never"
-          }
-          </p>
+                <p>
+                  <b>Last Report:</b>
+                  ${
+                    tree.last_reported_at
+                      ? new Date(
+                          tree.last_reported_at
+                        ).toLocaleString()
+                      : "Never"
+                  }
+                </p>
 
-          <p>
-            <b>Guardian:</b>
-            ${tree.guardian || "None"}
-          </p>
+                <p>
+                  <b>Guardian:</b>
+                  ${tree.guardian || "None"}
+                </p>
 
-          ${
-          tree.guardian
-          ?
-          `
-          <button disabled>
-          Already Adopted
-          </button>
-          `
-          :
-          `
-          <button
-          onclick="window.adoptTree(${tree.id})">
-          Adopt Tree
-          </button>
-          `
-          }
+                ${
+                  tree.guardian
+                    ? `
+                      <button disabled>
+                        Already Adopted
+                      </button>
+                    `
+                    : `
+                      <button
+                        onclick="window.adoptTree(${tree.id})">
+                        Adopt Tree
+                      </button>
+                    `
+                }
 
-          <button
-          onclick="window.reportHealth(${tree.id})">
-          Report Health
-          </button>
+                <button
+                  onclick="window.reportHealth(${tree.id})">
+                  Report Health
+                </button>
 
-          ${
-          window.currentUser?.role === "admin"
-          ?
-          `
-          <button onclick="window.editTree(${tree.id}, '${tree.species}', '${tree.status}')">
-          Edit
-          </button>
-          <button onclick="window.deleteTree(${tree.id})">
-          Delete
-          </button>
-          `
-          :
-          ""
-          }
+                ${
+                  window.currentUser?.role === "admin"
+                    ? `
+                      <button onclick="window.editTree(${tree.id}, '${tree.species}', '${tree.status}')">
+                        Edit
+                      </button>
 
-          <hr>
-          <input
-          type="file"
-          id="photo-${tree.id}"
-          accept="image/*"
-          />
+                      <button onclick="window.deleteTree(${tree.id})">
+                        Delete
+                      </button>
+                    `
+                    : ""
+                }
 
-          <br><br>
+                <hr>
 
-          <button
-          onclick="window.uploadPhoto(${tree.id})">
-          Upload Photo
-          </button>
+                <input
+                  type="file"
+                  id="photo-${tree.id}"
+                  accept="image/*"
+                />
 
-          </div>
-          `)
+                <br><br>
 
-        treeMarkers.push(
-          marker
-        );
+                <button
+                  onclick="window.uploadPhoto(${tree.id})">
+                  Upload Photo
+                </button>
 
-      });
+              </div>
+            `);
 
-  }
+          treeMarkers.push(marker);
+        });
+    }
 
-  fetch(
-    "/api/trees"
-  )
-    .then(
-      response => response.json()
-    )
-    .then(trees => {
-
-      allTrees =
-        trees.filter(
+    // Load tree data.
+    apiFetch("/api/trees")
+      .then(response => response.json())
+      .then(trees => {
+        allTrees = trees.filter(
           tree =>
             tree.latitude !== null &&
             tree.longitude !== null
         );
 
-      renderTrees();
+        renderTrees();
+      })
+      .catch(error => {
+        console.error("Unable to load trees:", error);
+      });
 
-    });
+    // Filter trees.
+    document.addEventListener(
+      "input",
+      (event) => {
+        if (
+          event.target.id === "species-filter" ||
+          event.target.classList?.contains("status-filter")
+        ) {
+          renderTrees();
+        }
+      }
+    );
 
-document.addEventListener(
-  "input",
-  (event) => {
-
-    if (
-      event.target.id ===
-        "species-filter" ||
-
-      event.target.classList
-        ?.contains(
-          "status-filter"
-        )
-    ) {
-      renderTrees();
-    }
-
-  }
-);
-});
+  });
 </script>

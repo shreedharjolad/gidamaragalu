@@ -4,10 +4,12 @@ import Legend from "../components/Legend.astro";
 import Filters from "../components/Filters.astro";
 import MapView from "../components/MapView.astro";
 import Login from "../components/Login.astro";
+import PWAHead from '../components/PWAHead.astro';
 ---
 
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <PWAHead />
 </head>
 
 <h1>GreenStreet</h1>
@@ -260,6 +262,7 @@ input {
 </style>
 
 <script>
+import { apiFetch, OfflineRequestError } from "../lib/api.js";
 
 window.addEventListener("load", () => {
 
@@ -323,7 +326,7 @@ window.addEventListener("load", () => {
         const token = localStorage.getItem("token");
 
         const response =
-          await fetch(
+          await apiFetch(
             "/api/trees",
             {
               method: "POST",
@@ -336,7 +339,8 @@ window.addEventListener("load", () => {
                 latitude,
                 longitude
               })
-            }
+            },
+            "You are currently offline. Please reconnect to add a tree."
           );
 
         if (response.ok) {
@@ -378,19 +382,20 @@ window.addEventListener("load", () => {
 
         console.error(error);
 
-        message.textContent =
-          "Unable to connect to backend.";
+        if (error instanceof OfflineRequestError) {
+          message.textContent = error.message;
+        } else {
+          message.textContent = "Unable to connect to backend.";
+        }
 
-        message.className =
-          "error";
-
+        message.className = "error";
       }
 
     });
 
 });
 
-fetch(
+apiFetch(
   "/api/leaderboard"
 )
   .then(
@@ -425,9 +430,12 @@ fetch(
         )
         .join("");
 
+  })
+  .catch(error => {
+    console.error("Unable to load leaderboard:", error);
   });
 
-fetch(
+apiFetch(
   "/api/analytics"
 )
   .then(
@@ -459,6 +467,9 @@ fetch(
       "illegal-card"
     ).innerHTML =
       `Illegal Cutting<br>${data.illegal_cutting}`;
+  })
+  .catch(error => {
+    console.error("Unable to load analytics:", error);
   });
 
 </script>

@@ -22,119 +22,108 @@
 
 </div>
 
+<p id="dashboard-error" role="status" hidden></p>
+
 <style>
-#dashboard {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-  margin: 1rem;
-}
-
-.card {
-  padding: 15px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  background: white;
-  text-align: center;
-  min-width: 0;
-}
-
-.card h3 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.card p {
-  font-size: 28px;
-  font-weight: bold;
-  margin: 12px 0 0;
-}
-
-/* Mobile */
-@media (max-width: 768px) {
   #dashboard {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin: 0.75rem;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    margin: 1rem;
   }
 
   .card {
-    padding: 12px 8px;
+    padding: 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: white;
+    text-align: center;
+    min-width: 0;
   }
 
   .card h3 {
-    font-size: 16px;
+    margin: 0;
+    font-size: 18px;
   }
 
   .card p {
-    font-size: 24px;
+    font-size: 28px;
+    font-weight: bold;
+    margin: 12px 0 0;
   }
-}
+
+  #dashboard-error {
+    margin: 0 1rem;
+    color: #b91c1c;
+  }
+
+  @media (max-width: 768px) {
+    #dashboard {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0.75rem;
+    }
+
+    .card {
+      padding: 12px 8px;
+    }
+
+    .card h3 {
+      font-size: 16px;
+    }
+
+    .card p {
+      font-size: 24px;
+    }
+  }
 </style>
 
 <script>
+  import { apiFetch } from "../lib/api.js";
 
-window.addEventListener("load", async () => {
+  window.addEventListener("load", async () => {
+    const errorElement = document.getElementById("dashboard-error");
 
-  const response =
-    await fetch(
-      "/api/trees"
-    );
+    try {
+      const response = await apiFetch("/api/trees");
 
-  const trees =
-    await response.json();
+      if (!response.ok) {
+        throw new Error(`Dashboard request failed: HTTP ${response.status}`);
+      }
 
-  const totalTrees =
-    trees.length;
+      const trees = await response.json();
 
-  const adoptedTrees =
-    trees.filter(
-      t => t.guardian
-    ).length;
+      const totalTrees = trees.length;
 
-  const needsWater =
-    trees.filter(
-      t =>
-      t.status ===
-      "Needs Water"
-    ).length;
+      const adoptedTrees = trees.filter(
+        t => t.guardian
+      ).length;
 
-  const alerts =
-    trees.filter(
+      const needsWater = trees.filter(
+        t => t.status === "Needs Water"
+      ).length;
+
+      const alerts = trees.filter(
         t =>
-        t.status === "Illegal Cutting" ||
-        t.status === "Broken Branch" ||
-        t.status === "Pest Infection"
-    ).length;
+          t.status === "Illegal Cutting" ||
+          t.status === "Broken Branch" ||
+          t.status === "Pest Infection"
+      ).length;
 
-  document
-    .getElementById(
-      "total-trees"
-    )
-    .textContent =
-    totalTrees;
+      document.getElementById("total-trees").textContent = totalTrees;
+      document.getElementById("adopted-trees").textContent = adoptedTrees;
+      document.getElementById("needs-water").textContent = needsWater;
+      document.getElementById("alerts").textContent = alerts;
 
-  document
-    .getElementById(
-      "adopted-trees"
-    )
-    .textContent =
-    adoptedTrees;
+    } catch (error) {
+      console.error("Unable to load dashboard:", error);
 
-  document
-    .getElementById(
-      "needs-water"
-    )
-    .textContent =
-    needsWater;
-
-  document
-    .getElementById(
-      "alerts"
-    )
-    .textContent =
-    alerts;
-
-});
-
+      // apiFetch already displays the central offline notification.
+      // Avoid displaying a duplicate alert for offline errors.
+      if (error.name !== "OfflineRequestError") {
+        errorElement.textContent = "Unable to load dashboard data. Please try again.";
+        errorElement.hidden = false;
+      }
+    }
+  });
 </script>
