@@ -3,9 +3,7 @@ name: GreenStreet CI
 on:
   push:
     branches:
-      - feature/githubactions
       - feature/astro7-upgrade
-      - develop
   pull_request:
     branches:
       - develop
