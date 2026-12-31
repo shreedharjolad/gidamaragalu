@@ -3,7 +3,7 @@ name: GreenStreet CI
 on:
   push:
     branches:
-      - feature/githubactions
+      - feature/astro7-upgrade
   pull_request:
     branches:
       - develop
@@ -282,8 +282,8 @@ jobs:
 
           cd "$APP_DIR"
 
-          git fetch origin feature/githubactions
-          git checkout feature/githubactions
+          git fetch origin feature/astro7-upgrade
+          git checkout feature/astro7-upgrade
           git reset --hard "$DEPLOY_SHA"
 
           echo "Deploying GHCR images..."

@@ -1,0 +1,216 @@
+---
+import { pwaInfo } from 'virtual:pwa-info';
+---
+
+<link
+  rel="icon"
+  type="image/png"
+  sizes="192x192"
+  href="/icons/icon-192.png"
+/>
+
+<link
+  rel="apple-touch-icon"
+  href="/icons/icon-180.png"
+/>
+
+<meta name="theme-color" content="#166534" />
+
+<meta name="apple-mobile-web-app-capable" content="yes" />
+
+<meta
+  name="apple-mobile-web-app-status-bar-style"
+  content="default"
+/>
+
+{
+  pwaInfo && (
+    <Fragment set:html={pwaInfo.webManifest.linkTag} />
+  )
+}
+
+<script>
+  import { registerSW } from 'virtual:pwa-register';
+
+  let updateSW;
+  let notificationTimer;
+
+  function showNotice(message, buttonText, action) {
+    const existing = document.getElementById(
+      'greenstreet-pwa-notice'
+    );
+
+    if (existing) {
+      existing.remove();
+    }
+
+    const notice = document.createElement('div');
+
+    notice.id = 'greenstreet-pwa-notice';
+
+    Object.assign(notice.style, {
+      position: 'fixed',
+      left: '16px',
+      right: '16px',
+      bottom: '16px',
+      zIndex: '99999',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '12px',
+      padding: '14px 16px',
+      borderRadius: '12px',
+      background: '#14532d',
+      color: '#ffffff',
+      boxShadow: '0 4px 18px rgba(0,0,0,.25)',
+      font: '14px/1.4 system-ui, sans-serif'
+    });
+
+    const text = document.createElement('span');
+    text.textContent = message;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = buttonText;
+
+    Object.assign(button.style, {
+      background: '#ffffff',
+      color: '#14532d',
+      border: '0',
+      borderRadius: '8px',
+      padding: '8px 12px',
+      fontWeight: '600',
+      cursor: 'pointer',
+      whiteSpace: 'nowrap'
+    });
+
+    button.addEventListener('click', async () => {
+      if (action) {
+        await action();
+      }
+
+      notice.remove();
+    });
+
+    notice.append(text, button);
+    document.body.append(notice);
+  }
+
+  function showConnectivityNotification(
+    message,
+    type,
+    duration = 0
+  ) {
+    let notification = document.getElementById(
+      'greenstreet-connectivity'
+    );
+
+    if (!notification) {
+      notification = document.createElement('div');
+      notification.id = 'greenstreet-connectivity';
+      notification.setAttribute('role', 'status');
+      notification.setAttribute('aria-live', 'polite');
+      document.body.appendChild(notification);
+    }
+
+    clearTimeout(notificationTimer);
+
+    notification.textContent = message;
+    notification.className =
+      `greenstreet-connectivity ${type}`;
+
+    notification.style.display = 'block';
+
+    if (duration > 0) {
+      notificationTimer = setTimeout(() => {
+        notification.style.display = 'none';
+      }, duration);
+    }
+  }
+
+  // Register the service worker.
+  updateSW = registerSW({
+    immediate: true,
+
+    onOfflineReady() {
+      showNotice(
+        'GreenStreet is ready to open offline.',
+        'OK'
+      );
+    },
+
+    onNeedRefresh() {
+      showNotice(
+        'A new GreenStreet update is available.',
+        'Reload',
+        () => updateSW(true)
+      );
+    }
+  });
+
+  // Internet connectivity notifications.
+  window.addEventListener('offline', () => {
+    showConnectivityNotification(
+      'You are offline. Some GreenStreet features are unavailable until you reconnect.',
+      'offline'
+    );
+  });
+
+  window.addEventListener('online', () => {
+    showConnectivityNotification(
+      "You're back online! GreenStreet is reconnecting.",
+      'online',
+      4000
+    );
+  });
+
+  // API requests can dispatch this event when they fail offline.
+  window.addEventListener(
+    'greenstreet:offline-error',
+    (event) => {
+      showConnectivityNotification(
+        event.detail.message,
+        'offline',
+        5000
+      );
+    }
+  );
+
+  // Handle opening the application while already offline.
+  if (!navigator.onLine) {
+    showConnectivityNotification(
+      'You are offline. Some GreenStreet features are unavailable until you reconnect.',
+      'offline'
+    );
+  }
+</script>
+
+<style>
+  :global(.greenstreet-connectivity) {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+
+    width: calc(100% - 32px);
+    max-width: 480px;
+
+    padding: 12px 16px;
+    border-radius: 8px;
+
+    color: white;
+    font-size: 14px;
+    text-align: center;
+
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  :global(.greenstreet-connectivity.offline) {
+    background: #b91c1c;
+  }
+
+  :global(.greenstreet-connectivity.online) {
+    background: #15803d;
+  }
+</style>
