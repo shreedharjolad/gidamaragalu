@@ -1,14 +1,14 @@
 backend:
   image:
-    repository: compose_backend
+    repository: ghcr.io/shreedharjolad/greenstreet-backend
     tag: latest
-    pullPolicy: Never
+    pullPolicy: Always
 
 frontend:
   image:
-    repository: compose_frontend
+    repository: ghcr.io/shreedharjolad/greenstreet-frontend
     tag: latest
-    pullPolicy: Never
+    pullPolicy: Always
 
 ingress:
   host: greenstreet.192.168.29.118.nip.io
