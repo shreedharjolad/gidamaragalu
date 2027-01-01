@@ -6,9 +6,7 @@ on:
       deploy_sha:
         description: 'Commit SHA to deploy'
         required: true
-  push:
-    branches:
-      - develop
+        type: string
 
 permissions:
   contents: read
@@ -72,6 +70,12 @@ jobs:
           cd "$APP_DIR"
 
           git fetch origin develop
+
+          if ! git merge-base --is-ancestor "$DEPLOY_SHA" origin/develop; then
+            echo "ERROR: Requested commit is not part of origin/develop."
+            exit 1
+          fi
+
           git checkout develop
           git reset --hard "$DEPLOY_SHA"
 

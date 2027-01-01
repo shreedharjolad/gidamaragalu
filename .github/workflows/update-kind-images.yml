@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       deploy_sha:
-        description: 'Commit SHA to deploy to Kind'
+        description: 'Full 40-character commit SHA to deploy to Kind'
         required: true
+        type: string
 
 permissions:
   contents: write
@@ -16,29 +17,83 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Update image tags in values-kind.yaml
+      - name: Validate commit SHA
+        env:
+          DEPLOY_SHA: ${{ inputs.deploy_sha }}
         run: |
-          SHA="${{ github.event.inputs.deploy_sha }}"
+          set -euo pipefail
 
-          echo "Updating Kind image tags to SHA: $SHA"
+          if [[ ! "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ERROR: Invalid commit SHA: $DEPLOY_SHA"
+            exit 1
+          fi
 
-          # Update backend image tag
-          sed -i "s|tag: latest|tag: ${SHA}|g" greenstreet/helm/charts/greenstreet/values-kind.yaml
+          echo "Deploy SHA: $DEPLOY_SHA"
 
-          # Update frontend image tag
-          sed -i "s|tag: latest|tag: ${SHA}|g" greenstreet/helm/charts/greenstreet/values-kind.yaml
+      - name: Checkout develop
+        uses: actions/checkout@v6
+        with:
+          ref: develop
 
-          echo "Updated values-kind.yaml:"
+      - name: Verify GHCR images exist
+        env:
+          DEPLOY_SHA: ${{ inputs.deploy_sha }}
+        run: |
+          set -euo pipefail
+
+          docker manifest inspect \
+            "ghcr.io/shreedharjolad/greenstreet-backend:${DEPLOY_SHA}"
+
+          docker manifest inspect \
+            "ghcr.io/shreedharjolad/greenstreet-frontend:${DEPLOY_SHA}"
+
+          echo "Both GHCR images exist."
+
+      - name: Update Kind Helm values
+        env:
+          DEPLOY_SHA: ${{ inputs.deploy_sha }}
+        run: |
+          set -euo pipefail
+
+          python -m pip install pyyaml
+
+          python - <<'PY'
+          import os
+          import yaml
+
+          path = "greenstreet/helm/charts/greenstreet/values-kind.yaml"
+          sha = os.environ["DEPLOY_SHA"]
+
+          with open(path, "r") as file:
+              values = yaml.safe_load(file)
+
+          values["backend"]["image"]["tag"] = sha
+          values["frontend"]["image"]["tag"] = sha
+
+          with open(path, "w") as file:
+              yaml.safe_dump(values, file, sort_keys=False)
+
+          print(f"Updated backend and frontend image tags to {sha}")
+          PY
+
           cat greenstreet/helm/charts/greenstreet/values-kind.yaml
 
       - name: Commit and push changes
+        env:
+          DEPLOY_SHA: ${{ inputs.deploy_sha }}
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add greenstreet/helm/charts/greenstreet/values-kind.yaml
-          git commit -m "chore: update Kind image tags to ${{ github.event.inputs.deploy_sha }}"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore: update Kind image tags to ${DEPLOY_SHA}"
+
+          git push origin HEAD:develop
