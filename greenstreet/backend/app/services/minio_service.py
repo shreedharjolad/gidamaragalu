@@ -1,5 +1,7 @@
 import os
 from datetime import timedelta
+from urllib.parse import urlsplit, urlunsplit
+
 from minio import Minio
 
 
@@ -11,14 +13,10 @@ MINIO_BUCKET_NAME = os.getenv("MINIO_BUCKET_NAME", "tree-photos")
 BUCKET_NAME = MINIO_BUCKET_NAME
 MINIO_REGION = os.getenv("MINIO_REGION", "us-east-1")
 
-MINIO_PRESIGNED_ENDPOINT = os.getenv(
-    "MINIO_PRESIGNED_ENDPOINT"
-)
+MINIO_PRESIGNED_ENDPOINT = os.getenv("MINIO_PRESIGNED_ENDPOINT")
 
 if not MINIO_PRESIGNED_ENDPOINT:
-    raise RuntimeError(
-        "MINIO_PRESIGNED_ENDPOINT is not set"
-    )
+    raise RuntimeError("MINIO_PRESIGNED_ENDPOINT is not set")
 
 
 client = Minio(
@@ -35,13 +33,19 @@ def get_presigned_url(
     expires_minutes: int = 2
 ) -> str:
 
-    url = client.presigned_get_object(
+    internal_url = client.presigned_get_object(
         bucket_name=MINIO_BUCKET_NAME,
         object_name=object_name,
         expires=timedelta(minutes=expires_minutes)
     )
 
-    return url.replace(
-        f"http://{MINIO_ENDPOINT}",
-        f"http://{MINIO_PRESIGNED_ENDPOINT}"
-    )
+    parsed_internal = urlsplit(internal_url)
+    parsed_public = urlsplit(MINIO_PRESIGNED_ENDPOINT)
+
+    return urlunsplit((
+        parsed_public.scheme,
+        parsed_public.netloc,
+        parsed_internal.path,
+        parsed_internal.query,
+        parsed_internal.fragment
+    ))

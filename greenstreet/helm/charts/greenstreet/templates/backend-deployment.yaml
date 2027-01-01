@@ -65,6 +65,9 @@ spec:
 
             - name: MINIO_SECURE
               value: "false"
+            
+            - name: MINIO_PRESIGNED_ENDPOINT
+              value: "https://nevertheless-tent-reaches-input.trycloudflare.com"
 
           ports:
             - containerPort: 8000
