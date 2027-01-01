@@ -1,0 +1,89 @@
+name: Deploy to Oracle Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_sha:
+        description: 'Commit SHA to deploy'
+        required: true
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-oracle:
+    name: Deploy to Oracle Cloud
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure SSH
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$ORACLE_SSH_KEY" > ~/.ssh/greenstreet_oracle
+          chmod 600 ~/.ssh/greenstreet_oracle
+
+          printf '%s\n' "$ORACLE_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy GreenStreet on Oracle VM
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_APP_DIR: ${{ secrets.ORACLE_APP_DIR }}
+          DEPLOY_SHA: ${{ github.event.inputs.deploy_sha || github.sha }}
+        run: |
+          set -euo pipefail
+
+          echo "Deploying GreenStreet commit: $DEPLOY_SHA"
+
+          if [[ ! "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "ERROR: Invalid commit SHA"
+            exit 1
+          fi
+
+          ssh \
+            -i ~/.ssh/greenstreet_oracle \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$ORACLE_USER@$ORACLE_HOST" \
+            "bash -s -- '$DEPLOY_SHA' '$ORACLE_APP_DIR'" <<'REMOTE'
+
+          set -euo pipefail
+
+          DEPLOY_SHA="$1"
+          APP_DIR="$2"
+
+          export PATH="/home/ubuntu/bin:$PATH"
+
+          echo "Checking OCI CLI..."
+          command -v oci
+          oci --version
+
+          echo "Updating Oracle repository..."
+
+          cd "$APP_DIR"
+
+          git fetch origin develop
+          git checkout develop
+          git reset --hard "$DEPLOY_SHA"
+
+          echo "Deploying GHCR images..."
+
+          ./greenstreet/scripts/start-cloud.sh deploy "$DEPLOY_SHA"
+
+          echo "Oracle deployment completed successfully."
+
+          REMOTE
+
+      - name: Deployment completed
+        run: |
+          echo "GreenStreet deployed successfully on Oracle Cloud."
+          echo "Commit: ${{ github.event.inputs.deploy_sha || github.sha }}"
