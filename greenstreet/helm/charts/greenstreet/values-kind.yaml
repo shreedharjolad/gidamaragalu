@@ -1,18 +1,15 @@
 backend:
   image:
     repository: ghcr.io/shreedharjolad/greenstreet-backend
-    tag: latest
+    tag: f597749ff87f2fcfb6cb132940371c5e168dae9c
     pullPolicy: Always
-
 frontend:
   image:
     repository: ghcr.io/shreedharjolad/greenstreet-frontend
-    tag: latest
+    tag: f597749ff87f2fcfb6cb132940371c5e168dae9c
     pullPolicy: Always
-
 ingress:
   host: greenstreet.192.168.29.118.nip.io
-
 config:
   corsOrigins:
-    - http://greenstreet.192.168.29.118.nip.io:8080
+  - http://greenstreet.192.168.29.118.nip.io:8080
